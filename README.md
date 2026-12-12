@@ -200,8 +200,8 @@ Under root `/incident_history/{deviceId}/{timestamp}`:
 ### 2. Installation
 Clone the repository, navigate to the React Native project directory, and install dependencies:
 ```bash
-git clone https://github.com/Rsmk27/firefighter-monitoring-device.git
-cd firefighter-monitoring-device/FFSD
+git clone https://github.com/ramunarlapati-13/firefighterglove.git
+cd firefighterglove
 npm install --legacy-peer-deps
 ```
 
@@ -238,16 +238,13 @@ Scan the output QR code with **Expo Go** to open the live dashboard.
 
 ## Development Team
 
-1. **R.S. Manikanta**
-   - GitHub: [Rsmk27](https://github.com/Rsmk27)
-   - LinkedIn: [Srinivasa Manikanta](https://www.linkedin.com/in/srinivasamanikanta/)
-2. **G. Sairam**
+1. **G. Sairam**
    - GitHub: [sairamgalam017](https://github.com/sairamgalam017)
    - LinkedIn: [Sairam Galam](https://www.linkedin.com/in/sairam-galam/)
-3. **J. Santhosh**
+2. **J. Santhosh**
    - GitHub: [chintu-boltey](https://github.com/chintu-boltey)
    - LinkedIn: [Santhosh Juvvanapudi](https://www.linkedin.com/in/santhosh-juvvanapudi-07a871373/)
-4. **N. Ramu**
+3. **N. Ramu**
    - GitHub: [ramunarlapati-13](https://github.com/ramunarlapati-13)
    - LinkedIn: [Ramu Narlapati](https://www.linkedin.com/in/ramunarlapati/)
 
