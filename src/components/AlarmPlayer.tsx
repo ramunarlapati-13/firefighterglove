@@ -1,6 +1,6 @@
 import React, { useRef, useImperativeHandle, forwardRef } from 'react';
 import { WebView } from 'react-native-webview';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 
 const BUZZER_URL = 'https://www.myinstants.com/media/sounds/wrong-lie-incorrect-buzzer.mp3';
 
@@ -11,9 +11,21 @@ export interface AlarmPlayerRef {
 
 const AlarmPlayer = forwardRef<AlarmPlayerRef>((_, ref) => {
     const webViewRef = useRef<WebView>(null);
+    const webAudioRef = useRef<HTMLAudioElement | null>(null);
 
     useImperativeHandle(ref, () => ({
         play: () => {
+            if (Platform.OS === 'web') {
+                if (typeof Audio === 'undefined') return;
+                if (!webAudioRef.current) {
+                    webAudioRef.current = new Audio(BUZZER_URL);
+                    webAudioRef.current.loop = true;
+                    webAudioRef.current.volume = 1.0;
+                }
+                webAudioRef.current.currentTime = 0;
+                webAudioRef.current.play().catch(() => {});
+                return;
+            }
             webViewRef.current?.injectJavaScript(`
                 if (!window._alarm) {
                     window._alarm = new Audio('${BUZZER_URL}');
@@ -26,6 +38,13 @@ const AlarmPlayer = forwardRef<AlarmPlayerRef>((_, ref) => {
             `);
         },
         stop: () => {
+            if (Platform.OS === 'web') {
+                if (webAudioRef.current) {
+                    webAudioRef.current.pause();
+                    webAudioRef.current.currentTime = 0;
+                }
+                return;
+            }
             webViewRef.current?.injectJavaScript(`
                 if (window._alarm) {
                     window._alarm.pause();
@@ -35,6 +54,10 @@ const AlarmPlayer = forwardRef<AlarmPlayerRef>((_, ref) => {
             `);
         },
     }));
+
+    if (Platform.OS === 'web') {
+        return null;
+    }
 
     return (
         <View style={{ width: 0, height: 0, position: 'absolute' }}>

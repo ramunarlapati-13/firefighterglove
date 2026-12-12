@@ -1,4 +1,4 @@
-# FFSD - Fire Fighter Safety Device
+# FireFighter - Fire Fighter Safety Device
 
 <p align="center">
   <strong>Real-time firefighter vitals, geofence intelligence, incident replay, and recovery support.</strong><br/>
@@ -16,7 +16,7 @@
 
 ## Project Overview
 
-FFSD (Fire Fighter Safety Device) is an end-to-end telemetry and monitoring application for multi-unit field fire operations. It provides incident commanders with live response tracking, real-time vitals diagnostics, and recovery tools.
+FireFighter (Fire Fighter Safety Device) is an end-to-end telemetry and monitoring application for multi-unit field fire operations. It provides incident commanders with live response tracking, real-time vitals diagnostics, and recovery tools.
 
 The system connects field-wearable devices (e.g. ESP32/Arduino streaming sensors like DHT11, MPU6050, GPS) with a React Native mobile dashboard via Firebase Realtime Database. The application ensures robust tracking and fast alert response, even in low-connectivity situations.
 
@@ -75,7 +75,7 @@ The system connects field-wearable devices (e.g. ESP32/Arduino streaming sensors
                       │  Sync & Poll
                       ▼
        ┌──────────────────────────────┐
-       │     FFSD Mobile App          │ (React Native + Expo)
+       │     FireFighter Mobile App   │ (React Native + Expo)
        │                              │
        │   ├─ Live Dashboard Vitals   │ <-- Status breakdown cards
        │   ├─ MapLibre GL WebView     │ <-- 3D trails, geofences & offline maps

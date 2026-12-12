@@ -74,6 +74,8 @@ const DEFAULT_ZONES: GeofenceZone[] = [
 
 const HISTORY_WRITE_COOLDOWN_MS = 15000;
 const ALERT_COOLDOWN_MS = 12000;
+const GAS_WARNING_PPM = 500;
+const GAS_EMERGENCY_PPM = 700;
 const REPLAY_SPEED_OPTIONS = [0.5, 1, 2, 4] as const;
 const BREADCRUMB_DEPTH_OPTIONS = [20, 50, 100] as const;
 const FIREFIGHTER_SEARCH_INTERVAL_MS = 1000;
@@ -149,15 +151,25 @@ function parseIncomingData(deviceId: string, rtdbData: any): DeviceData {
     const rawLat: number = rtdbData.gps?.lat ?? 0;
     const rawLng: number = rtdbData.gps?.lng ?? 0;
     const hasGpsFix = rawLat !== 0 && rawLng !== 0;
+    const gasPpm = Number(rtdbData.gas_ppm ?? 0);
+    const baseStatus = mapStatus(rtdbData.device_state || '');
+    const status: DeviceState =
+        baseStatus === 'OFFLINE' || baseStatus === 'SOS' || baseStatus === 'EMERGENCY'
+            ? baseStatus
+            : gasPpm >= GAS_EMERGENCY_PPM
+                ? 'EMERGENCY'
+                : gasPpm >= GAS_WARNING_PPM && baseStatus === 'NORMAL'
+                    ? 'WARNING'
+                    : baseStatus;
 
     return {
         device_id: deviceId,
         temperature: rtdbData.temperature ?? null,
         humidity: rtdbData.humidity ?? null,
-        gas: rtdbData.gas_ppm ?? 0,
+        gas: gasPpm,
         falling: rtdbData.fall_detected ?? false,
         movement: (rtdbData.movement === 'MOVING' ? 'MOVING' : 'STILL') as MovementState,
-        status: mapStatus(rtdbData.device_state || ''),
+        status,
         battery: 100,
         signal: rtdbData.gps_status === 'OK' ? 100 : rtdbData.gps_status === 'MOCK' ? 80 : 20,
         packetLoss: 0,
@@ -411,7 +423,7 @@ export default function Dashboard() {
             if (isCritical) {
                 await triggerAlert(
                     deviceId,
-                    `FFSD: ${data.status} ALERT`,
+                    `FireFighter: ${data.status} ALERT`,
                     `${deviceId} requires immediate assistance!${data.falling ? ' (FALL DETECTED)' : ''}`,
                     true,
                     { autoDismissOnNormal: true }
@@ -614,7 +626,8 @@ export default function Dashboard() {
         : null;
     const isHighTemp = tempVal !== null && tempVal >= 45;
     const gasVal = selectedUnit?.gas ?? null;
-    const isHighGas = gasVal !== null && gasVal >= 150;
+    const isGasEmergency = gasVal !== null && gasVal >= GAS_EMERGENCY_PPM;
+    const isGasWarning = gasVal !== null && gasVal >= GAS_WARNING_PPM && gasVal < GAS_EMERGENCY_PPM;
 
     return (
         <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]}>
@@ -632,7 +645,7 @@ export default function Dashboard() {
                     </View>
                     <View>
                         <View style={styles.brandTitleRow}>
-                            <Text style={[styles.appTitle, { color: palette.text }]}>FFSD</Text>
+                            <Text style={[styles.appTitle, { color: palette.text }]}>FireFighter</Text>
                             <View style={[styles.commandTag, { backgroundColor: palette.brandSoft }]}>
                                 <Text style={[styles.commandTagText, { color: palette.brand }]}>COMMAND</Text>
                             </View>
@@ -916,22 +929,72 @@ export default function Dashboard() {
                             styles.vitalCard,
                             {
                                 backgroundColor: palette.card,
-                                borderColor: isHighGas ? palette.danger : palette.border,
+                                borderColor: isGasEmergency
+                                    ? palette.danger
+                                    : isGasWarning
+                                        ? palette.warning
+                                        : palette.border,
                             },
                         ]}
                     >
                         <View style={styles.vitalTop}>
-                            <View style={[styles.vitalIconBg, { backgroundColor: isHighGas ? palette.dangerSoft : palette.warningSoft }]}>
-                                <Wind size={18} color={isHighGas ? palette.danger : palette.warning} />
+                            <View
+                                style={[
+                                    styles.vitalIconBg,
+                                    {
+                                        backgroundColor: isGasEmergency
+                                            ? palette.dangerSoft
+                                            : isGasWarning
+                                                ? palette.warningSoft
+                                                : palette.pillBg,
+                                    },
+                                ]}
+                            >
+                                <Wind
+                                    size={18}
+                                    color={
+                                        isGasEmergency
+                                            ? palette.danger
+                                            : isGasWarning
+                                                ? palette.warning
+                                                : palette.subtext
+                                    }
+                                />
                             </View>
                             <Text style={[styles.vitalLabel, { color: palette.subtext }]}>GAS / SMOKE</Text>
                         </View>
-                        <Text style={[styles.vitalValue, { color: isHighGas ? palette.danger : palette.text }]}>
+                        <Text
+                            style={[
+                                styles.vitalValue,
+                                {
+                                    color: isGasEmergency
+                                        ? palette.danger
+                                        : isGasWarning
+                                            ? palette.warning
+                                            : palette.text,
+                                },
+                            ]}
+                        >
                             {gasVal !== null ? `${gasVal}` : '--'}
                             <Text style={[styles.vitalUnit, { color: palette.subtext }]}> PPM</Text>
                         </Text>
-                        <Text style={[styles.vitalFooter, { color: isHighGas ? palette.danger : palette.muted }]}>
-                            {isHighGas ? 'HAZARDOUS CONCENTRATION' : 'Toxic gas sensor'}
+                        <Text
+                            style={[
+                                styles.vitalFooter,
+                                {
+                                    color: isGasEmergency
+                                        ? palette.danger
+                                        : isGasWarning
+                                            ? palette.warning
+                                            : palette.muted,
+                                },
+                            ]}
+                        >
+                            {isGasEmergency
+                                ? 'EMERGENCY LEVEL (≥ 700 PPM)'
+                                : isGasWarning
+                                    ? 'WARNING LEVEL (≥ 500 PPM)'
+                                    : 'Normal (< 500 PPM)'}
                         </Text>
                     </View>
 
@@ -1234,7 +1297,7 @@ export default function Dashboard() {
                         © 2026 Power Pulse Team • Fire Fighter Safety Device
                     </Text>
                     <Text style={[styles.footerSubtext, { color: palette.muted }]}>
-                        FFSD Tactical Command v1.0.0
+                        FireFighter Tactical Command v1.0.0
                     </Text>
                 </View>
             </ScrollView>

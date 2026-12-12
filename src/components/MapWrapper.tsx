@@ -235,8 +235,11 @@ const MapLibreHTML = `
             applyMarkerState(el, unit, isSelected);
 
             el.onclick = () => {
+                const msg = JSON.stringify({ type: 'selectUnit', unitId: unit.id });
                 if (window.ReactNativeWebView) {
-                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selectUnit', unitId: unit.id }));
+                    window.ReactNativeWebView.postMessage(msg);
+                } else if (window.parent && window.parent !== window) {
+                    window.parent.postMessage(msg, '*');
                 }
             };
             return el;
@@ -615,6 +618,7 @@ export default function MapWrapper({
     onSelectUnit,
 }: MapProps) {
     const webViewRef = useRef<WebView>(null);
+    const iframeRef = useRef<any>(null);
     const [layerType, setLayerType] = useState<'vector' | 'satellite'>('vector');
     const palette = useMemo(() => getThemePalette(isDarkMode), [isDarkMode]);
 
@@ -623,17 +627,37 @@ export default function MapWrapper({
         [units, selectedUnitId]
     );
 
-    useEffect(() => {
-        if (webViewRef.current) {
-            const data = { type: 'update', units, selectedUnitId, zones, replayPath, breadcrumbPath, offlineMode, isDarkMode, layerType };
-            webViewRef.current.postMessage(JSON.stringify(data));
+    const postMapMessage = (payload: unknown) => {
+        const serialized = JSON.stringify(payload);
+        if (Platform.OS === 'web') {
+            iframeRef.current?.contentWindow?.postMessage(serialized, '*');
+        } else {
+            webViewRef.current?.postMessage(serialized);
         }
+    };
+
+    useEffect(() => {
+        postMapMessage({ type: 'update', units, selectedUnitId, zones, replayPath, breadcrumbPath, offlineMode, isDarkMode, layerType });
     }, [units, selectedUnitId, zones, replayPath, breadcrumbPath, offlineMode, isDarkMode, layerType]);
 
+    useEffect(() => {
+        if (Platform.OS !== 'web') return;
+        const onWindowMessage = (event: MessageEvent) => {
+            try {
+                const payload = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+                if (payload?.type === 'selectUnit' && payload?.unitId) {
+                    onSelectUnit(payload.unitId);
+                }
+            } catch {
+                // Ignore unrelated postMessage payloads on window.
+            }
+        };
+        window.addEventListener('message', onWindowMessage);
+        return () => window.removeEventListener('message', onWindowMessage);
+    }, [onSelectUnit]);
+
     const handleFocus = () => {
-        if (webViewRef.current) {
-            webViewRef.current.postMessage(JSON.stringify({ type: 'focus' }));
-        }
+        postMapMessage({ type: 'focus' });
     };
 
     const handleOpenDirections = () => {
@@ -641,6 +665,7 @@ export default function MapWrapper({
         const url = Platform.select({
             ios: `maps://app?daddr=${selectedUnit.lat},${selectedUnit.lng}`,
             android: `google.navigation:q=${selectedUnit.lat},${selectedUnit.lng}`,
+            default: `https://www.google.com/maps/dir/?api=1&destination=${selectedUnit.lat},${selectedUnit.lng}`,
         });
         if (url) Linking.openURL(url);
     };
@@ -651,28 +676,39 @@ export default function MapWrapper({
 
     return (
         <View style={[styles.container, { backgroundColor: palette.bgElevated }]}>
-            <WebView
-                ref={webViewRef}
-                originWhitelist={['*']}
-                source={{ html: MapLibreHTML }}
-                style={styles.map}
-                bounces={false}
-                scrollEnabled={false}
-                onMessage={(event) => {
-                    try {
-                        const payload = JSON.parse(event.nativeEvent.data);
-                        if (payload?.type === 'selectUnit' && payload?.unitId) {
-                            onSelectUnit(payload.unitId);
+            {Platform.OS === 'web' ? (
+                React.createElement('iframe', {
+                    ref: iframeRef,
+                    srcDoc: MapLibreHTML,
+                    title: 'FireFighter Tactical Map',
+                    style: { width: '100%', height: '100%', border: 'none', display: 'block' },
+                    onLoad: () => {
+                        postMapMessage({ type: 'update', units, selectedUnitId, zones, replayPath, breadcrumbPath, offlineMode, isDarkMode, layerType });
+                    },
+                })
+            ) : (
+                <WebView
+                    ref={webViewRef}
+                    originWhitelist={['*']}
+                    source={{ html: MapLibreHTML }}
+                    style={styles.map}
+                    bounces={false}
+                    scrollEnabled={false}
+                    onMessage={(event) => {
+                        try {
+                            const payload = JSON.parse(event.nativeEvent.data);
+                            if (payload?.type === 'selectUnit' && payload?.unitId) {
+                                onSelectUnit(payload.unitId);
+                            }
+                        } catch {
+                            // Ignore malformed postMessage payloads.
                         }
-                    } catch {
-                        // Ignore malformed postMessage payloads.
-                    }
-                }}
-                onLoadEnd={() => {
-                    const data = { type: 'update', units, selectedUnitId, zones, replayPath, breadcrumbPath, offlineMode, isDarkMode, layerType };
-                    webViewRef.current?.postMessage(JSON.stringify(data));
-                }}
-            />
+                    }}
+                    onLoadEnd={() => {
+                        postMapMessage({ type: 'update', units, selectedUnitId, zones, replayPath, breadcrumbPath, offlineMode, isDarkMode, layerType });
+                    }}
+                />
+            )}
 
             {/* Floating Tactical Action Buttons */}
             <View style={styles.buttonContainer}>
