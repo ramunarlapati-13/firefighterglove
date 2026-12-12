@@ -14,7 +14,8 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.rsmk27.ssfd",
+
+      "package": "com.ramunarlapati.firefighter",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/logo.png",
@@ -33,8 +34,9 @@
     },
     "extra": {
       "eas": {
-        "projectId": "4589d8eb-4629-44f0-a65d-0334b0a69a66"
+        "projectId": "cc9a8ad4-59d9-4e22-b107-38e41d73f5dd"
       }
-    }
+    },
+    "owner": "ramunarlapati"
   }
 }
